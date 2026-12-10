@@ -38,6 +38,7 @@ import mod.pranav.viewbinding.ViewBindingBuilder;
 import pro.sketchware.SketchApplication;
 import pro.sketchware.util.library.BuiltInLibraryManager;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.ManifestMerger;
 import pro.sketchware.utility.ManifestOverride;
 import pro.sketchware.xml.XmlBuilder;
 import pro.sketchware.xml.XmlBuilderHelper;
@@ -959,10 +960,15 @@ public class yq {
      * replace the generated manifest with a freely edited custom one.
      */
     private String getAndroidManifestSource(Ix ix) {
-        if (ManifestOverride.has(sc_id)) {
-            return CommandBlock.applyCommands("AndroidManifest.xml", ManifestOverride.read(sc_id, packageName));
+        String generated = CommandBlock.applyCommands("AndroidManifest.xml", ix.a());
+        if (!ManifestOverride.has(sc_id)) {
+            return generated;
         }
-        return CommandBlock.applyCommands("AndroidManifest.xml", ix.a());
+        String custom = CommandBlock.applyCommands("AndroidManifest.xml", ManifestOverride.read(sc_id, packageName));
+        if (ManifestOverride.isMergeEnabled(sc_id)) {
+            return ManifestMerger.merge(custom, generated);
+        }
+        return custom;
     }
 
     private boolean isViewBindingEnable() {

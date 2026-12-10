@@ -20,9 +20,13 @@ import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 import a.a.a.jC;
@@ -36,7 +40,9 @@ import pro.sketchware.R;
 import pro.sketchware.activities.editor.view.CodeViewerActivity;
 import pro.sketchware.databinding.AndroidManifestInjectionBinding;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.ManifestMerger;
 import pro.sketchware.utility.ManifestOverride;
+import pro.sketchware.utility.ProjectSnapshot;
 import pro.sketchware.utility.SketchwareUtil;
 
 @SuppressLint("SetTextI18n")
@@ -325,20 +331,38 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(Menu.NONE, 1, Menu.NONE, R.string.manifest_injection_show_manifest_source).setIcon(getDrawable(R.drawable.ic_mtrl_code)).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(Menu.NONE, 3, Menu.NONE, R.string.manifest_injection_validate);
+        menu.add(Menu.NONE, 4, Menu.NONE, R.string.manifest_injection_preview_merged);
+        menu.add(Menu.NONE, 5, Menu.NONE, R.string.manifest_injection_diff);
         if (ManifestOverride.has(sc_id)) {
             menu.add(Menu.NONE, 2, Menu.NONE, R.string.manifest_injection_restore_manifest).setIcon(getDrawable(R.drawable.ic_mtrl_reset));
+            menu.add(Menu.NONE, 6, Menu.NONE, R.string.manifest_injection_sync)
+                    .setCheckable(true).setChecked(ManifestOverride.isMergeEnabled(sc_id));
+        }
+        if (!ProjectSnapshot.list(sc_id).isEmpty()) {
+            menu.add(Menu.NONE, 7, Menu.NONE, R.string.manifest_injection_snapshots);
         }
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem menuItem) {
-        if (menuItem.getItemId() == 1) {
-            showQuickManifestSourceDialog();
-        } else if (menuItem.getItemId() == 2) {
-            confirmRestoreManifest();
-        } else {
-            return false;
+        switch (menuItem.getItemId()) {
+            case 1 -> showQuickManifestSourceDialog();
+            case 2 -> confirmRestoreManifest();
+            case 3 -> showManifestValidation();
+            case 4 -> showMergedManifest();
+            case 5 -> showManifestDiff();
+            case 6 -> {
+                boolean enabled = !ManifestOverride.isMergeEnabled(sc_id);
+                ManifestOverride.setMergeEnabled(sc_id, enabled);
+                menuItem.setChecked(enabled);
+                SketchwareUtil.toast(getString(enabled ? R.string.manifest_injection_sync_on : R.string.manifest_injection_sync_off));
+            }
+            case 7 -> showSnapshotList();
+            default -> {
+                return false;
+            }
         }
         return super.onOptionsItemSelected(menuItem);
     }
@@ -358,6 +382,180 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
                 startActivity(intent);
             });
         }).start();
+    }
+
+    private void showManifestValidation() {
+        k();
+        new Thread(() -> {
+            ManifestMerger.Issue[] result;
+            ManifestData data = buildManifestData();
+            List<ManifestMerger.Issue> issues = ManifestMerger.validate(data.merged, data.packageName);
+            result = issues.toArray(new ManifestMerger.Issue[0]);
+            String merged = data.merged;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                h();
+                StringBuilder message = new StringBuilder();
+                for (ManifestMerger.Issue issue : result) {
+                    message.append(issue).append('\n');
+                }
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.manifest_injection_validate)
+                        .setMessage(message.toString().trim())
+                        .setPositiveButton(R.string.common_word_close, null)
+                        .setNeutralButton(R.string.manifest_injection_preview_merged, (dialog, which) -> showCode(merged))
+                        .show();
+            });
+        }).start();
+    }
+
+    private void showMergedManifest() {
+        k();
+        new Thread(() -> {
+            String merged = buildManifestData().merged;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                h();
+                showCode(merged);
+            });
+        }).start();
+    }
+
+    private void showManifestDiff() {
+        k();
+        new Thread(() -> {
+            ManifestData data = buildManifestData();
+            if (!ManifestOverride.has(sc_id)) {
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    h();
+                    SketchwareUtil.toast(getString(R.string.manifest_injection_no_custom_manifest));
+                });
+                return;
+            }
+            String diff = ManifestMerger.diff(data.custom, data.merged);
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                h();
+                boolean changed = false;
+                for (String line : diff.split("\n", -1)) {
+                    if (line.startsWith("+") || line.startsWith("-")) {
+                        changed = true;
+                        break;
+                    }
+                }
+                if (!changed) {
+                    SketchwareUtil.toast(getString(R.string.manifest_injection_no_diff));
+                    return;
+                }
+                showDiffDialog(diff);
+            });
+        }).start();
+    }
+
+    private void showCode(String code) {
+        Intent intent = new Intent(this, CodeViewerActivity.class);
+        intent.putExtra("code", code);
+        intent.putExtra("sc_id", sc_id);
+        intent.putExtra("scheme", CodeViewerActivity.SCHEME_XML);
+        startActivity(intent);
+    }
+
+    private void showDiffDialog(String diff) {
+        android.widget.TextView textView = new android.widget.TextView(this);
+        textView.setTypeface(android.graphics.Typeface.MONOSPACE);
+        textView.setTextSize(12);
+        int padding = (int) SketchwareUtil.getDip(16);
+        textView.setPadding(padding, padding, padding, padding);
+        android.text.SpannableString spannable = new android.text.SpannableString(diff);
+        int index = 0;
+        for (String line : diff.split("\n", -1)) {
+            int end = Math.min(index + line.length(), spannable.length());
+            if (line.startsWith("+")) {
+                spannable.setSpan(new android.text.style.ForegroundColorSpan(0xFF2E7D32), index, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (line.startsWith("-")) {
+                spannable.setSpan(new android.text.style.ForegroundColorSpan(0xFFC62828), index, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } else if (line.startsWith("@@")) {
+                spannable.setSpan(new android.text.style.ForegroundColorSpan(0xFF1565C0), index, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            index += line.length() + 1;
+        }
+        textView.setText(spannable);
+        android.widget.HorizontalScrollView horizontal = new android.widget.HorizontalScrollView(this);
+        horizontal.addView(textView);
+        android.widget.ScrollView vertical = new android.widget.ScrollView(this);
+        vertical.addView(horizontal);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.manifest_injection_diff)
+                .setView(vertical)
+                .setPositiveButton(R.string.common_word_close, null)
+                .show();
+    }
+
+    private void showSnapshotList() {
+        List<File> snapshots = ProjectSnapshot.list(sc_id);
+        if (snapshots.isEmpty()) {
+            SketchwareUtil.toast(getString(R.string.manifest_injection_no_snapshots));
+            invalidateOptionsMenu();
+            return;
+        }
+        String[] labels = new String[snapshots.size()];
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        for (int i = 0; i < snapshots.size(); i++) {
+            File file = snapshots.get(i);
+            labels[i] = format.format(new Date(file.lastModified())) + "  (" + (file.length() / 1024) + " KB)";
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.manifest_injection_snapshots)
+                .setItems(labels, (dialog, which) -> confirmRestoreSnapshot(snapshots.get(which)))
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
+    }
+
+    private void confirmRestoreSnapshot(File snapshot) {
+        new MaterialAlertDialogBuilder(this)
+                .setIcon(R.drawable.ic_mtrl_reset)
+                .setTitle(R.string.manifest_injection_restore_snapshot)
+                .setMessage(R.string.manifest_injection_restore_snapshot_message)
+                .setPositiveButton(R.string.common_word_restore, (dialog, which) -> {
+                    k();
+                    new Thread(() -> {
+                        boolean success = ProjectSnapshot.restore(sc_id, snapshot);
+                        runOnUiThread(() -> {
+                            if (isFinishing()) return;
+                            h();
+                            checkAttrs();
+                            refreshList();
+                            invalidateOptionsMenu();
+                            SketchwareUtil.toast(success
+                                    ? getString(R.string.manifest_injection_snapshot_restored)
+                                    : getString(R.string.manifest_injection_snapshot_restore_failed));
+                        });
+                    }).start();
+                })
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
+    }
+
+    private ManifestData buildManifestData() {
+        yq generator = new yq(getApplicationContext(), sc_id);
+        String merged = generator.getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+        String custom = ManifestOverride.has(sc_id)
+                ? ManifestOverride.read(sc_id, generator.packageName)
+                : merged;
+        return new ManifestData(custom, merged, generator.packageName);
+    }
+
+    private static final class ManifestData {
+        private final String custom;
+        private final String merged;
+        private final String packageName;
+
+        private ManifestData(String custom, String merged, String packageName) {
+            this.custom = custom;
+            this.merged = merged;
+            this.packageName = packageName;
+        }
     }
 
     private void openManifestEditor() {

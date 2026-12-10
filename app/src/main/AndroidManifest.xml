@@ -222,6 +222,10 @@
             android:name="mod.hilal.saif.activities.android_manifest.AndroidManifestInjection"
             android:configChanges="orientation|screenSize" />
         <activity
+            android:name="pro.sketchware.activities.search.ProjectSearchActivity"
+            android:configChanges="orientation|screenSize"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name="mod.hilal.saif.activities.android_manifest.AndroidManifestInjectionDetails"
             android:configChanges="orientation|screenSize"
             android:windowSoftInputMode="stateAlwaysHidden" />

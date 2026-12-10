@@ -390,6 +390,16 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
         }
         binding.editor.setText(beforeContent);
 
+        int gotoLine = getIntent().getIntExtra("goto_line", 0);
+        if (gotoLine > 0) {
+            binding.editor.post(() -> {
+                int line = Math.max(0, Math.min(gotoLine - 1, binding.editor.getText().getLineCount() - 1));
+                binding.editor.setSelection(line, 0);
+                binding.editor.ensureSelectionVisible();
+                binding.editor.requestFocus();
+            });
+        }
+
         boolean textMateLanguage = false;
         if (title.endsWith(".java")) {
             binding.editor.setEditorLanguage(new JavaLanguage());
