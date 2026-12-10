@@ -128,10 +128,12 @@ import pro.sketchware.activities.editor.command.ManageXMLCommandActivity;
 import pro.sketchware.activities.editor.view.CodeViewerActivity;
 import pro.sketchware.activities.editor.view.ViewCodeEditorActivity;
 import pro.sketchware.activities.resourceseditor.ResourcesEditorActivity;
+import pro.sketchware.activities.search.ProjectSearchActivity;
 import pro.sketchware.databinding.DesignBinding;
 import pro.sketchware.databinding.FileSelectorPopupSelectJavaBinding;
 import pro.sketchware.dialogs.BuildSettingsBottomSheet;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.ProjectSnapshot;
 import pro.sketchware.utility.SketchwareUtil;
 import pro.sketchware.utility.ThemeUtils;
 import pro.sketchware.utility.apk.ApkSignatures;
@@ -1125,6 +1127,10 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         launchActivity(SrcViewerActivity.class, null, new Pair<>("current", Helper.getText(fileName)));
     }
 
+    void toProjectSearch() {
+        launchActivity(ProjectSearchActivity.class, null);
+    }
+
     /**
      * Opens {@link ManageXMLCommandActivity}.
      */
@@ -1216,6 +1222,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             try {
                 var q = activity.q;
                 var sc_id = DesignActivity.sc_id;
+                ProjectSnapshot.snapshot(sc_id);
                 onProgress(Helper.getResString(R.string.design_progress_deleting_temp_files), 1);
                 FileUtil.deleteFile(q.projectMyscPath);
 

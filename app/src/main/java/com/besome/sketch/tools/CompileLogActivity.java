@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.NumberPicker;
 import android.widget.PopupMenu;
+import android.text.method.LinkMovementMethod;
 
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -18,11 +19,11 @@ import androidx.core.view.WindowInsetsCompat;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import mod.hey.studios.util.CompileLogHelper;
 import mod.hey.studios.util.Helper;
 import mod.jbk.diagnostic.CompileErrorSaver;
 import mod.jbk.util.AddMarginOnApplyWindowInsetsListener;
 import pro.sketchware.databinding.CompileLogBinding;
+import pro.sketchware.utility.CompileErrorNavigator;
 import pro.sketchware.utility.SketchwareUtil;
 import pro.sketchware.R;
 
@@ -32,6 +33,7 @@ public class CompileLogActivity extends BaseAppCompatActivity {
     private static final String PREFERENCE_USE_MONOSPACED_FONT = "use_monospaced_font";
     private static final String PREFERENCE_FONT_SIZE = "font_size";
     private CompileErrorSaver compileErrorSaver;
+    private String scId;
     private SharedPreferences logViewerPreferences;
 
     private CompileLogBinding binding;
@@ -58,6 +60,7 @@ public class CompileLogActivity extends BaseAppCompatActivity {
         }
 
         String sc_id = getIntent().getStringExtra("sc_id");
+        scId = sc_id;
         if (sc_id == null) {
             finish();
             return;
@@ -124,8 +127,10 @@ public class CompileLogActivity extends BaseAppCompatActivity {
         binding.optionsLayout.setVisibility(View.VISIBLE);
         binding.noContentLayout.setVisibility(View.GONE);
 
-        binding.tvCompileLog.setText(CompileLogHelper.getColoredLogs(this, error));
+        binding.tvCompileLog.setText(CompileErrorNavigator.style(this, error, scId));
         binding.tvCompileLog.setTextIsSelectable(true);
+        binding.tvCompileLog.setMovementMethod(LinkMovementMethod.getInstance());
+        binding.tvCompileLog.setLinksClickable(true);
     }
 
     private void applyLogViewerPreferences() {

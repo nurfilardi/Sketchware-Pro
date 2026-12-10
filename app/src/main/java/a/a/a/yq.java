@@ -38,6 +38,8 @@ import mod.pranav.viewbinding.ViewBindingBuilder;
 import pro.sketchware.SketchApplication;
 import pro.sketchware.util.library.BuiltInLibraryManager;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.ManifestMerger;
+import pro.sketchware.utility.ManifestOverride;
 import pro.sketchware.xml.XmlBuilder;
 import pro.sketchware.xml.XmlBuilderHelper;
 
@@ -945,12 +947,28 @@ public class yq {
             }
         }
 
-        srcCodeBeans.add(new SrcCodeBean("AndroidManifest.xml", CommandBlock.applyCommands("AndroidManifest.xml", ix.a())));
+        srcCodeBeans.add(new SrcCodeBean("AndroidManifest.xml", getAndroidManifestSource(ix)));
         srcCodeBeans.add(new SrcCodeBean("styles.xml", getXMLStyle()));
         srcCodeBeans.add(new SrcCodeBean("colors.xml", getXMLColor()));
         srcCodeBeans.add(new SrcCodeBean("strings.xml", getXMLString()));
         CommandBlock.x();
         return srcCodeBeans;
+    }
+
+    /**
+     * Returns the AndroidManifest.xml source that will actually be compiled. A project can
+     * replace the generated manifest with a freely edited custom one.
+     */
+    private String getAndroidManifestSource(Ix ix) {
+        String generated = CommandBlock.applyCommands("AndroidManifest.xml", ix.a());
+        if (!ManifestOverride.has(sc_id)) {
+            return generated;
+        }
+        String custom = CommandBlock.applyCommands("AndroidManifest.xml", ManifestOverride.read(sc_id, packageName));
+        if (ManifestOverride.isMergeEnabled(sc_id)) {
+            return ManifestMerger.merge(custom, generated);
+        }
+        return custom;
     }
 
     private boolean isViewBindingEnable() {
@@ -1002,7 +1020,7 @@ public class yq {
             builder.buildBuiltInLibraryInformation();
             Ix ix = new Ix(N, projectFileManager.b(), builder.getBuiltInLibraryManager());
             ix.setYq(this);
-            return CommandBlock.applyCommands("AndroidManifest.xml", ix.a());
+            return getAndroidManifestSource(ix);
         }
 
         for (ProjectFileBean file : files) {

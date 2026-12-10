@@ -379,9 +379,26 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
             }
         }
 
-        if (!fromAndroidManifest)
-            beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
+        if (!fromAndroidManifest) {
+            String contentPath = getIntent().getStringExtra("content");
+            String initialContent = getIntent().getStringExtra("initial_content");
+            if (initialContent != null && !FileUtil.isExistFile(contentPath)) {
+                beforeContent = initialContent;
+            } else {
+                beforeContent = FileUtil.readFile(contentPath);
+            }
+        }
         binding.editor.setText(beforeContent);
+
+        int gotoLine = getIntent().getIntExtra("goto_line", 0);
+        if (gotoLine > 0) {
+            binding.editor.post(() -> {
+                int line = Math.max(0, Math.min(gotoLine - 1, binding.editor.getText().getLineCount() - 1));
+                binding.editor.setSelection(line, 0);
+                binding.editor.ensureSelectionVisible();
+                binding.editor.requestFocus();
+            });
+        }
 
         boolean textMateLanguage = false;
         if (title.endsWith(".java")) {
