@@ -448,6 +448,10 @@
     <string name="manifest_injection_application_permissions">Application Permissions</string>
     <string name="manifest_injection_attributes_for_all_activities">Attributes for all activities</string>
     <string name="manifest_injection_delete_this_attribute">Delete this attribute?</string>
+    <string name="manifest_injection_edit_manifest">Edit AndroidManifest.xml</string>
+    <string name="manifest_injection_edit_manifest_desc">Edit the entire manifest freely; replaces the auto-generated one on build</string>
+    <string name="manifest_injection_restore_manifest">Restore Auto-Generated Manifest</string>
+    <string name="manifest_injection_restore_manifest_message">This deletes your custom AndroidManifest.xml and uses the auto-generated manifest again. This cannot be undone.</string>
     <string name="manifest_injection_enter_activity_name">Enter activity name</string>
     <string name="manifest_injection_failed_to_generate_source">Failed to generate source.</string>
     <string name="manifest_injection_manifest_all_activities">All Activities</string>

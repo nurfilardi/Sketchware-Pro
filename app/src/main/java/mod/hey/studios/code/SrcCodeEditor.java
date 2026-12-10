@@ -379,8 +379,15 @@ public class SrcCodeEditor extends BaseAppCompatActivity {
             }
         }
 
-        if (!fromAndroidManifest)
-            beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
+        if (!fromAndroidManifest) {
+            String contentPath = getIntent().getStringExtra("content");
+            String initialContent = getIntent().getStringExtra("initial_content");
+            if (initialContent != null && !FileUtil.isExistFile(contentPath)) {
+                beforeContent = initialContent;
+            } else {
+                beforeContent = FileUtil.readFile(contentPath);
+            }
+        }
         binding.editor.setText(beforeContent);
 
         boolean textMateLanguage = false;

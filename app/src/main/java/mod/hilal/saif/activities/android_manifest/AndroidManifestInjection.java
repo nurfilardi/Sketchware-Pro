@@ -36,6 +36,7 @@ import pro.sketchware.R;
 import pro.sketchware.activities.editor.view.CodeViewerActivity;
 import pro.sketchware.databinding.AndroidManifestInjectionBinding;
 import pro.sketchware.utility.FileUtil;
+import pro.sketchware.utility.ManifestOverride;
 import pro.sketchware.utility.SketchwareUtil;
 
 @SuppressLint("SetTextI18n")
@@ -71,6 +72,7 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
         super.onResume();
         checkAttrs();
         refreshList();
+        invalidateOptionsMenu();
     }
 
     private void checkAttrs() {
@@ -101,6 +103,7 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
         basicCategoryView.setTitle(null);
         options.add(basicCategoryView);
 
+        basicCategoryView.addLibraryItem(createOption(getString(R.string.manifest_injection_edit_manifest), getString(R.string.manifest_injection_edit_manifest_desc), R.drawable.ic_mtrl_code, v -> openManifestEditor()), true);
         basicCategoryView.addLibraryItem(createOption(getString(R.string.common_word_application), getString(R.string.manifest_injection_manifest_application_desc), R.drawable.ic_mtrl_settings_applications, v -> {
             Intent intent = new Intent();
             intent.setClass(getApplicationContext(), AndroidManifestInjectionDetails.class);
@@ -321,15 +324,19 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(Menu.NONE, Menu.NONE, Menu.NONE, R.string.manifest_injection_show_manifest_source).setIcon(getDrawable(R.drawable.ic_mtrl_code)).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(Menu.NONE, 1, Menu.NONE, R.string.manifest_injection_show_manifest_source).setIcon(getDrawable(R.drawable.ic_mtrl_code)).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        if (ManifestOverride.has(sc_id)) {
+            menu.add(Menu.NONE, 2, Menu.NONE, R.string.manifest_injection_restore_manifest).setIcon(getDrawable(R.drawable.ic_mtrl_reset));
+        }
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem menuItem) {
-        String title = menuItem.getTitle().toString();
-        if (title.equals(getString(R.string.manifest_injection_show_manifest_source))) {
+        if (menuItem.getItemId() == 1) {
             showQuickManifestSourceDialog();
+        } else if (menuItem.getItemId() == 2) {
+            confirmRestoreManifest();
         } else {
             return false;
         }
@@ -351,6 +358,47 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
                 startActivity(intent);
             });
         }).start();
+    }
+
+    private void openManifestEditor() {
+        k();
+        new Thread(() -> {
+            String contentPath = ManifestOverride.getFile(sc_id).getAbsolutePath();
+            String seed = null;
+            if (!ManifestOverride.has(sc_id)) {
+                seed = new yq(getApplicationContext(), sc_id).getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+            }
+            String finalSeed = seed;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                h();
+                if (finalSeed != null && finalSeed.isEmpty()) {
+                    SketchwareUtil.toastError(getString(R.string.manifest_injection_failed_to_generate_source));
+                    return;
+                }
+                Intent intent = new Intent(this, SrcCodeEditor.class);
+                intent.putExtra("content", contentPath);
+                intent.putExtra("title", "AndroidManifest.xml");
+                intent.putExtra("xml", "");
+                intent.putExtra("sc_id", sc_id);
+                if (finalSeed != null) intent.putExtra("initial_content", finalSeed);
+                startActivity(intent);
+            });
+        }).start();
+    }
+
+    private void confirmRestoreManifest() {
+        new MaterialAlertDialogBuilder(this)
+                .setIcon(R.drawable.ic_mtrl_reset)
+                .setTitle(R.string.manifest_injection_restore_manifest)
+                .setMessage(R.string.manifest_injection_restore_manifest_message)
+                .setPositiveButton(R.string.common_word_restore, (dialog, which) -> {
+                    ManifestOverride.delete(sc_id);
+                    invalidateOptionsMenu();
+                    SketchwareUtil.toast(getString(R.string.common_word_restored_successfully));
+                })
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
     }
 
     private void makeup(LibraryItemView parent, int icon, String title, String description) {
